@@ -1,3 +1,33 @@
+# Конфигурация виртуальной машины devops-vm
+
+## 1. Параметры машины
+
+По методике VirtualBox — Ubuntu x86_64, 2048 МБ, 2 vCPU, динамический диск 25 ГБ. Сверить с настройками машины перед восстановлением.
+
+## 2. Сетевые интерфейсы
+
+NAT для выхода в интернет, Host-only для связи с хостом. Адрес 192.168.56.101 из примера заменить фактическим из ip -br address. На хосте сопоставить этот адрес с devops.local.
+
+## 3. Проброс порта
+
+На скриншотах ПР5 клиент подключается к 127.0.0.1:2222. В состоянии после настройки SSH гостевой порт также 2222. При переходе со штатного порта сверить правило NAT в VirtualBox.
+
+## 4. Учётные записи
+
+student — исходный администратор. devops — пользователь с sudo и входом по ключу. У каталога .ssh режим 700, у authorized_keys — 600. Закрытый ключ остаётся на клиенте.
+
+## 5. Служба SSH
+
+Целевой файл /etc/ssh/sshd_config.d/99-hardening.conf. Проверить порядок drop-in и фактическую конфигурацию через sudo sshd -T. На снимках видны порт 2222, MaxAuthTries 3, PermitRootLogin no, PasswordAuthentication no и AllowUsers devops. По методике также нужны PubkeyAuthentication yes, PermitEmptyPasswords no, LoginGraceTime 30, X11Forwarding no, ClientAliveInterval 300 и ClientAliveCountMax 2. Перед перезагрузкой проверить sudo sshd -t и держать доступ к консоли VM до успешного второго входа.
+
+## 6. Правила межсетевого экрана
+
+Целевые политики UFW — deny incoming и allow outgoing. Предусмотрены LIMIT 2222/tcp и ALLOW 80/tcp, 443/tcp. До включения убедиться в наличии правила для действующего SSH-порта и доступности консоли. Фактическое состояние подтвердить sudo ufw status verbose.
+
+## 7. Снимки состояния
+
+01-clean-install — чистая система. 02-keys-configured — вход по ключу. 03-ssh-hardened — проверены ограничения входа. Для следующих работ предусмотрены 04-nginx-https, 05-docker-compose и 06-before-kr2. Сверить список с VirtualBox.
+
 ## 8. Веб-сервер
 
 На Ubuntu 24.04 установить nginx, openssl и rsync. Создать /var/www/devops-site с владельцем devops, режимом 755 и файлами 644. Установить конфигурацию nginx/devops-site в /etc/nginx/sites-available/devops-site и активировать ссылкой из sites-enabled. На клиенте сопоставить devops.local с адресом VM.
@@ -11,7 +41,7 @@ chmod 644 /etc/ssl/certs/devops.crt
 nginx -t && systemctl reload nginx
 ```
 
-Скопировать только открытый сертификат в ~/devops.crt на клиенте. Проверить план через scripts/deploy.sh --dry-run. После фиксации изменений выполнить scripts/deploy.sh. Синхронизация удаляет лишние файлы внутри каталога сайта. Сценарий audit.sh содержит проверки с раздела 4, начальные проверки ПР5 хранятся отдельно.
+Скопировать только открытый сертификат в ~/devops.crt на клиенте. Проверить план через scripts/deploy.sh --dry-run. После фиксации изменений выполнить scripts/deploy.sh. Синхронизация удаляет лишние файлы внутри каталога сайта. Для ПР5 выполнить scripts/audit.sh --ssh-only.
 
 ## 9. Контейнеризация
 
