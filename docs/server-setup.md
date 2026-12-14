@@ -2,7 +2,7 @@
 
 ## 1. Параметры машины
 
-VirtualBox — Ubuntu 24.04.5 LTS x86_64, 2048 МБ, 2 vCPU, динамический диск 25 ГБ. Сверить с настройками машины перед восстановлением.
+VirtualBox — Ubuntu 24.04.5 LTS x86_64, 2048 МБ, 1 vCPU (ПР7), динамический диск 25 ГБ. Сверить с настройками машины перед восстановлением.
 
 ## 2. Сетевые интерфейсы
 
@@ -26,7 +26,7 @@ student — исходный администратор. devops — пользо
 
 ## 7. Снимки состояния
 
-01-clean-install — чистая система. 02-keys-configured — вход по ключу. 03-ssh-hardened — проверены ограничения входа. Для следующих работ предусмотрены 04-nginx-https, 05-docker-compose и 06-before-kr2. Сверить список с VirtualBox.
+01-clean-install — чистая система. 02-keys-configured — вход по ключу. 03-ssh-hardened — проверены ограничения входа. Созданы 04-nginx-https и 05-docker-compose. Следующий запланированный снимок — 06-before-kr2. Сверить список с VirtualBox.
 
 ### Восстановление перед ПР6
 
@@ -122,6 +122,14 @@ nginx -t && systemctl reload nginx
 
 ## 9. Контейнеризация
 
-Для VM установить Docker Engine и Compose plugin из официального apt-репозитория Docker для Ubuntu. На тестовом стенде Docker Engine 29.9.2. На VM зафиксировать фактическую версию через docker version и состав группы через getent group docker. Доступ devops к Docker эквивалентен административному.
+На devops-vm установлен Docker Engine 29.10.2 и плагин Docker Compose v5.8.1 из официального APT-репозитория Docker для Ubuntu 24.04 (noble). После подключения репозитория и ключа подписи установить пакеты docker-ce, docker-ce-cli, containerd.io, docker-buildx-plugin и docker-compose-plugin. Включить службу командой `sudo systemctl enable --now docker`.
 
-Доставить app/ в ~/app/ с исключением .env. Создать ~/app/.env по .env.example с уникальным паролем, установить режим 600. Запустить docker compose up -d --build из ~/app. В сети backend имя db разрешается средствами Docker. Данные PostgreSQL находятся в томе app_db_data. Порт 5432 наружу не публикуется. Nginx отправляет /app/ на http://127.0.0.1:5000/ без префикса, передаёт адрес клиента, Host и схему. Проверить nginx -t и /app/health. Для остановки с сохранением данных использовать docker compose down без -v.
+В группе docker (GID 988) состоит devops. После `sudo usermod -aG docker devops` открыть новую SSH-сессию и проверить доступ командами `getent group docker` и `docker run --rm hello-world`. Участники группы управляют системным демоном Docker и имеют административные возможности.
+
+С хоста выполнить `rsync -avz --exclude=.env app/ devops:app/`. Рабочий каталог на сервере — /home/devops/app. При первом запуске создать в нём .env по шаблону .env.example с уникальным случайным паролем PostgreSQL. Владелец файла — devops, режим 600. Не переносить .env в Git и не перезаписывать его при повторной доставке.
+
+Из каталога проекта выполнить `docker compose up -d --build --wait`. Приложение обращается к db:5432 в сети app_backend. PostgreSQL 16 хранит данные в томе app_db_data. Порт 5432 на ВМ не опубликован. Приложение слушает на порту 5000 контейнера с привязкой к 127.0.0.1:5000 на ВМ. Для остановки с сохранением данных использовать `docker compose down`.
+
+В HTTPS-блоке /etc/nginx/sites-available/devops-site сохранить статический корень /var/www/devops-site. В location /app/ указать `proxy_pass http://127.0.0.1:5000/;` и передать Host, X-Real-IP, X-Forwarded-For и X-Forwarded-Proto. После `sudo nginx -t && sudo systemctl reload nginx` проверить с хоста `curl --cacert ~/devops.crt https://devops.local/app/health`. Ожидается ответ ok.
+
+Снимок 05-docker-compose создан при выключенной ВМ до настройки обратного прокси. После отката к нему повторно применить конфигурацию Nginx для /app/.
