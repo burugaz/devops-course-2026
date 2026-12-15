@@ -1,6 +1,6 @@
 ---
 app_image: "ghcr.io/burugaz/devops-ci-app"
-app_tag: "<полный-SHA-зелёного-коммита-из-ПР-10>"
+app_tag: "4f3a934e3fde4b68bde8b67d5d0a5262f370b557"
 app_container_name: "devops-ci-app"
 app_host_port: 5000
 app_internal_port: 5000
